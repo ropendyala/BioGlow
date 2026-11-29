@@ -566,18 +566,12 @@ async def run_all_tests():
           and (d1, d2) == (True, False))
 
     # --------------------------------------------------------------------------
-    # T12: Median Glare Rejection & Distance -1 Discarding
+    # T12: Median Glare Rejection
     # --------------------------------------------------------------------------
     prep()
     SIM.color_queues["E"] = [99, 14, 15]
     med_c = lib.read_reflection_median("E", samples=3)
-    SIM.distance_queues["E"] = [-1, 88, -1, 92, 84]
-    med_d = lib.read_distance_median("E", samples=5)
-    SIM.distance_queues["E"] = [-1, -1, -1, -1, -1]
-    med_none = lib.read_distance_median("E", samples=5)
-    check("T12", "Median reflection glare rejection & Distance -1 discarding",
-          med_c == 15 and med_d == 88 and med_none is None,
-          f"color={med_c}, dist={med_d}")
+    check("T12", "Median reflection glare rejection", med_c == 15, f"color={med_c}")
 
     # --------------------------------------------------------------------------
     # T13: drive_until_line White->Black Gating Rejects Glare & Speck+Mid-Gray
@@ -792,6 +786,25 @@ async def run_all_tests():
           ok_jt and ok_jd and abs(yaw_jt - 90.0) <= 1.2 and abs(x_jd - 10.0) < 0.35
           and abs(yaw_jd - 90.0) <= 1.5 and lib.RUN_STATE["fail_count"] == 0,
           f"turn_yaw={yaw_jt:.2f}°, drive=({x_jd:.2f}in,{yaw_jd:.2f}°)")
+
+    # --------------------------------------------------------------------------
+    # T23: Stubs never report success; unstable hub is flagged; bad read resets debounce
+    # --------------------------------------------------------------------------
+    prep()
+    await lib.init_run("T23_GUARDS")
+    await lib.run_dock("farm", 0.0)
+    stub_flagged = "NOT_IMPL" in lib.RUN_STATE["fails"]
+    prep()
+    SIM.gyro_stable = False
+    await lib.init_run("T23_MOVING")
+    moving_flagged = "GYRO_MOVING" in lib.RUN_STATE["fails"]
+    SIM.gyro_stable = True
+    hdb = lib.HysteresisDebouncer(lib.DEFAULT_LEFT_CAL, debounce_ms=15, min_samples=2)
+    hdb.update(10, 0)
+    hdb.update(-1, 10)          # invalid read resets the entry timer
+    still_off = hdb.update(10, 20) is False
+    check("T23", "Stubs flag NOT_IMPL, unstable hub flags GYRO_MOVING, invalid read resets debounce",
+          stub_flagged and moving_flagged and still_off)
 
     passed = sum(1 for r in results if r[0] == "PASS")
     print("\n============================================================")

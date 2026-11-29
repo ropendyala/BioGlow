@@ -51,12 +51,14 @@ LEFT_FWD = -1
 RIGHT_FWD = 1
 
 # --- Physical Geometry & Table Offsets (Update from Home-Mat Baseline Test) ---
-WHEEL_CIRCUMFERENCE_IN = 6.89  # 17.5 cm nominal; calibrate via 5-rotation test
-TRACK_WIDTH_IN = 4.50          # Center-to-center tire spacing (used by turn cap)
-DIST_SCALE = 1.00              # Surface smoothness multiplier (keep near 1.00)
+# Set CONSTANTS_VERIFIED = True only after every value marked "measure" below has
+# been measured on the robot and mat (docs/testing/home-mat-baseline-test-guide.md).
+CONSTANTS_VERIFIED = False
+WHEEL_CIRCUMFERENCE_IN = 6.89  # 17.5 cm nominal; measure (Baseline Test 3)
+TRACK_WIDTH_IN = 4.50          # Center-to-center tire spacing; measure (Baseline Test 4)
 # MAT_OFFSET_DEG: robot's measured CW skew from true mat North when seated in jig
 # (+2.5 means robot starts aimed 2.5° CW/right of North).
-MAT_OFFSET_DEG = 0.0
+MAT_OFFSET_DEG = 0.0           # measure in the launch jig
 GYRO_SCALE = 1.00              # 1.00 unless 360° test shows hub scale drift
 
 # --- Known BIOGLOW™ Navigation Line Headings (CW-Positive Global Frame) ---
@@ -80,11 +82,13 @@ BREAKAWAY_DRIVE_SPEED = 35     # Static friction floor (update from Baseline Tes
 MAX_TURN_SPEED = 220           # Controlled pivot turn cap
 MIN_TURN_SPEED = 45            # Minimum turn output floor (update from Test 1)
 
+LINE_CATCH_SPEED = 180         # drive_until_line default (exempt)
 SQUARE_SPEED = 130             # Pass 1 dual-sensor line catch (exempt)
 FINE_SQUARE_SPEED = 45         # Pass 2 reverse edge align (<0.5°, exempt)
+FINE_SQUARE_MAX_IN = 2.0       # Pass 2 reverse travel cap
+FINE_SQUARE_TIMEOUT_MS = 2200  # Pass 2 time cap
 
 ATTACHMENT_SPEED = 650         # Standard motorized attachment speed
-ATTACHMENT_FAST = 900          # High-speed attachment cycle
 
 # --- Time-Scaled PD Control Gains (Derivative in deg/s via real dt_ms) ---
 # Starting values scaled for seconds (tune upward on physical hardware).
@@ -100,6 +104,11 @@ STALL_RATIO = 0.35             # Flag stall below 35% of expected encoder progre
 STALL_WINDOW_MS = 25           # Measurement window (avoids 1° encoder quantization)
 DEFAULT_DEBOUNCE_MS = 15       # Continuous ms required for sensor transitions
 DEFAULT_SETTLE_MS = 15         # Continuous ms inside tolerance to exit turn_to()
+DECEL_ZONE_MIN_DEG = 15        # Attachment decel zone: at least this many degrees...
+DECEL_ZONE_FRACTION = 0.10     # ...or this fraction of the stroke
+TURN_WHEEL_CAP_MARGIN = 2.5    # turn_to wheel-degree cap = this x expected pivot
+DRIVE_TIMEOUT_SPEED_FRACTION = 0.45  # gyro_drive timeout assumes this share of max_speed
+DRIVE_TIMEOUT_MARGIN_MS = 1500       # gyro_drive timeout slack
 
 # --- Per-Sensor Color Defaults & Contrast Sanity Check (Independent E & F) ---
 DEFAULT_LEFT_WHITE = 90
@@ -178,7 +187,7 @@ def wrap_angle(deg):
 
 
 def inches_to_deg(inches):
-    return (abs(inches) * DIST_SCALE / WHEEL_CIRCUMFERENCE_IN) * 360.0
+    return (abs(inches) / WHEEL_CIRCUMFERENCE_IN) * 360.0
 
 
 def expected_turn_wheel_deg(delta_heading_deg):
@@ -267,6 +276,8 @@ async def safe_reset_yaw(heading_deg=0.0, settle_ms=60):
     motor_pair.stop(motor_pair.PAIR_1, stop=motor.HOLD)
     motion_sensor.set_yaw_face(motion_sensor.TOP)
     await runloop.until(motion_sensor.stable, timeout=1200)
+    if not motion_sensor.stable():
+        record_fail("GYRO_MOVING")
     await runloop.sleep_ms(settle_ms)
 
     motion_sensor.reset_yaw(0)
@@ -329,23 +340,6 @@ def read_reflection_median(c_port, samples=3):
     return vals[len(vals) // 2]
 
 
-def read_distance_median(d_port, samples=5):
-    """Optional Distance Sensor helper: discards -1 invalid readings, returns median mm."""
-    import distance_sensor
-    vals = []
-    for _ in range(samples):
-        try:
-            d = distance_sensor.distance(d_port)
-            if d is not None and d > 0:
-                vals.append(d)
-        except Exception:
-            pass
-    if not vals:
-        return None
-    vals.sort()
-    return vals[len(vals) // 2]
-
-
 class TimeDebouncer:
     """
     Requires a boolean condition to hold continuously for BOTH debounce_ms
@@ -395,7 +389,9 @@ class HysteresisDebouncer:
         self._exit_db = TimeDebouncer(debounce_ms=debounce_ms, min_samples=min_samples)
 
     def update(self, ref, now_ms):
-        if ref < 0:
+        if ref < 0:  # invalid reading breaks any debounce in progress
+            self._enter_db.reset()
+            self._exit_db.reset()
             return self.state
 
         if not self.state:
@@ -452,7 +448,7 @@ class AttachmentTask:
         self.grace_ms = grace_ms
         self.stall_ratio = stall_ratio
         if decel_zone_deg is None:
-            self.decel_zone_deg = 0 if expect_stall else max(15, int(self.target * 0.10))
+            self.decel_zone_deg = 0 if expect_stall else max(DECEL_ZONE_MIN_DEG, int(self.target * DECEL_ZONE_FRACTION))
         else:
             self.decel_zone_deg = max(0, int(decel_zone_deg))
         self.pos_tolerance_deg = pos_tolerance_deg
@@ -624,7 +620,7 @@ async def gyro_drive(distance_in, target_heading, max_speed=SPRINT_SPEED,
     eff_min = min(MIN_DRIVE_SPEED, max_speed)
 
     if timeout_ms is None:
-        timeout_ms = max(2000, int((target_deg / max(BREAKAWAY_DRIVE_SPEED, max_speed * 0.45)) * 1000) + 1500)
+        timeout_ms = max(2000, int((target_deg / max(BREAKAWAY_DRIVE_SPEED, max_speed * DRIVE_TIMEOUT_SPEED_FRACTION)) * 1000) + DRIVE_TIMEOUT_MARGIN_MS)
 
     motor.reset_relative_position(LEFT_MOTOR, 0)
     motor.reset_relative_position(RIGHT_MOTOR, 0)
@@ -692,7 +688,7 @@ async def turn_to(target_heading, max_speed=MAX_TURN_SPEED, min_speed=MIN_TURN_S
 
     init_err = angle_error(target_heading, get_yaw())
     if max_wheel_deg is None:
-        max_wheel_deg = max(180.0, expected_turn_wheel_deg(init_err) * 2.5)
+        max_wheel_deg = max(180.0, expected_turn_wheel_deg(init_err) * TURN_WHEEL_CAP_MARGIN)
 
     t0 = time.ticks_ms()
     prev_ms = t0
@@ -740,7 +736,7 @@ async def turn_to(target_heading, max_speed=MAX_TURN_SPEED, min_speed=MIN_TURN_S
     return ok
 
 
-async def drive_until_line(target_heading, sensor_port=LEFT_COLOR, speed=180,
+async def drive_until_line(target_heading, sensor_port=LEFT_COLOR, speed=LINE_CATCH_SPEED,
                            max_inches=12.0, direction=1, require_white=True,
                            debounce_ms=DEFAULT_DEBOUNCE_MS, min_samples=2,
                            timeout_ms=4000, stop_action=motor.HOLD):
@@ -870,7 +866,7 @@ async def line_square(coarse_speed=SQUARE_SPEED, fine_speed=FINE_SQUARE_SPEED,
         await runloop.sleep_ms(50)
         motor.reset_relative_position(LEFT_MOTOR, 0)
         motor.reset_relative_position(RIGHT_MOTOR, 0)
-        fine_max_deg = inches_to_deg(2.0)
+        fine_max_deg = inches_to_deg(FINE_SQUARE_MAX_IN)
 
         l_fine_done = False
         r_fine_done = False
@@ -895,7 +891,7 @@ async def line_square(coarse_speed=SQUARE_SPEED, fine_speed=FINE_SQUARE_SPEED,
 
             traveled = (abs(motor.relative_position(LEFT_MOTOR)) +
                         abs(motor.relative_position(RIGHT_MOTOR))) / 2.0
-            if traveled >= fine_max_deg or time.ticks_diff(now, t1) >= 2200:
+            if traveled >= fine_max_deg or time.ticks_diff(now, t1) >= FINE_SQUARE_TIMEOUT_MS:
                 _release_individual_drive()
                 record_fail("SQ_P2_TO")
                 p2_ok = False
@@ -920,6 +916,8 @@ async def drive_until_stall(target_heading, speed=GENTLE_SPEED, max_inches=8.0,
       - Exempt from MIN_DRIVE_SPEED (supports 110-200 deg/s crawls cleanly)
       - Evaluates progress over STALL_WINDOW_MS (25ms) against 35% expected progress
       - Dual watchdogs: max_inches + timeout_ms
+      - Uses averaged wheel progress, so it detects a flat contact where both
+        wheels stop; use wall_square() (per-wheel) to square against a wall.
     """
     max_deg = inches_to_deg(max_inches)
     speed = max(BREAKAWAY_DRIVE_SPEED, abs(speed))
@@ -1134,16 +1132,19 @@ async def run_0_calibrate():
 # --- Layer 1: Per-Location Approaches (navigate to standardized dock pose) ---
 async def approach_farm(heading):
     """Aligns robot squarely in front of the Farm Dock (center)."""
+    record_fail("NOT_IMPL")
     return (True, heading)
 
 
 async def approach_city(heading):
     """Aligns robot squarely in front of the City Dock (bottom-right)."""
+    record_fail("NOT_IMPL")
     return (True, heading)
 
 
 async def approach_mine(heading):
     """Aligns robot squarely in front of the Mine Dock (top-right)."""
+    record_fail("NOT_IMPL")
     return (True, heading)
 
 
@@ -1157,11 +1158,13 @@ DOCK_APPROACHES = {
 # --- Layer 2: Per-Model Scoring Sequences (location-agnostic + M15 bonus) ---
 async def score_m13_keystone(heading, dock_location):
     """Deliver Keystone Species onto Restoration Platform & raise Young Trees (Rule 19)."""
+    record_fail("NOT_IMPL")
     return ("M13", dock_location, "keystone")
 
 
 async def score_m14_seeds(heading, dock_location):
     """Deposit collected seeds into Replantation Station touching the mat."""
+    record_fail("NOT_IMPL")
     return ("M14", dock_location, "seeds")
 
 
@@ -1171,6 +1174,7 @@ async def score_m15_architecture(heading, dock_location):
     Prioritizes the Environmental Bonus matching dock_location:
       'mine' -> nesting_canopy, 'city' -> garden_skylight, 'farm' -> compost_hatch
     """
+    record_fail("NOT_IMPL")
     bonus_target = M15_BONUS_BY_DOCK.get(dock_location)
     return ("M15", dock_location, bonus_target)
 
@@ -1227,17 +1231,20 @@ async def run_1():
 
 
 async def run_2():
-    heading = await init_run("RUN_2", start_heading=0.0)
+    await init_run("RUN_2", start_heading=0.0)
+    record_fail("NOT_IMPL")  # replace with mission code
     await finish_run(is_final_run=False)
 
 
 async def run_3():
-    heading = await init_run("RUN_3", start_heading=0.0)
+    await init_run("RUN_3", start_heading=0.0)
+    record_fail("NOT_IMPL")  # replace with mission code
     await finish_run(is_final_run=False)
 
 
 async def run_4():
-    heading = await init_run("RUN_4", start_heading=0.0)
+    await init_run("RUN_4", start_heading=0.0)
+    record_fail("NOT_IMPL")  # replace with mission code
     await finish_run(is_final_run=True)
 
 
@@ -1261,6 +1268,8 @@ async def main():
     light.color(light.POWER, color.BLUE)
     light_matrix.write(RUNS[idx][0])
     print("BIOGLOW BASE LIBRARY READY ({}). LEFT=Next, RIGHT=Launch.".format(VERSION))
+    if not CONSTANTS_VERIFIED:
+        print("[WARN] CONSTANTS_VERIFIED is False: measure placeholder constants before a match.")
 
     while True:
         if button.pressed(button.LEFT):
@@ -1274,7 +1283,15 @@ async def main():
             await wait_button_release()
             label, fn = RUNS[idx]
             light_matrix.write("-")
-            await fn()
+            try:
+                await fn()
+            except Exception as e:  # keep the program (and calibration) alive
+                motor_pair.stop(motor_pair.PAIR_1, stop=motor.COAST)
+                motor.stop(ATTACHMENT_B, stop=motor.HOLD)
+                motor.stop(ATTACHMENT_D, stop=motor.HOLD)
+                record_fail("EXC")
+                print("[EXCEPTION]", RUN_STATE["name"], repr(e))
+                await show_run_result()
 
             if idx == 0 and CAL["calibrated"]:
                 idx = 1
