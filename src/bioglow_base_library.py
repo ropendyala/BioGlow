@@ -54,12 +54,12 @@ RIGHT_FWD = 1
 # Set CONSTANTS_VERIFIED = True only after every value marked "measure" below has
 # been measured on the robot and mat (docs/testing/home-mat-baseline-test-guide.md).
 CONSTANTS_VERIFIED = False
-WHEEL_CIRCUMFERENCE_IN = 10.84  # 17.5 cm nominal; measure (Baseline Test 3)
-TRACK_WIDTH_IN = 4.50          # Center-to-center tire spacing; measure (Baseline Test 4)
+WHEEL_CIRCUMFERENCE_IN = 10.875  # Measured: 54.375 in / 5 rotations (Baseline Test 3)
+TRACK_WIDTH_IN = 4.46          # Measured: 1405 wheel deg over 1090 true deg (Baseline Test 4)
 # MAT_OFFSET_DEG: robot's measured CW skew from true mat North when seated in jig
 # (+2.5 means robot starts aimed 2.5° CW/right of North).
 MAT_OFFSET_DEG = 0.0           # measure in the launch jig
-GYRO_SCALE = 1.00              # 1.00 unless 360° test shows hub scale drift
+GYRO_SCALE = 1.0093            # Measured: 1090 / 1080 (Baseline Test 4, robot 10 deg over)
 
 # --- Known BIOGLOW™ Navigation Line Headings (CW-Positive Global Frame) ---
 # Definition: robot's global CW heading when both color sensors are squared
