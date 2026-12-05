@@ -54,7 +54,7 @@ RIGHT_FWD = 1
 # Set CONSTANTS_VERIFIED = True only after every value marked "measure" below has
 # been measured on the robot and mat (docs/testing/home-mat-baseline-test-guide.md).
 CONSTANTS_VERIFIED = False
-WHEEL_CIRCUMFERENCE_IN = 6.89  # 17.5 cm nominal; measure (Baseline Test 3)
+WHEEL_CIRCUMFERENCE_IN = 10.84  # 17.5 cm nominal; measure (Baseline Test 3)
 TRACK_WIDTH_IN = 4.50          # Center-to-center tire spacing; measure (Baseline Test 4)
 # MAT_OFFSET_DEG: robot's measured CW skew from true mat North when seated in jig
 # (+2.5 means robot starts aimed 2.5° CW/right of North).
