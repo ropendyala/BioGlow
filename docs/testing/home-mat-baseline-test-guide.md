@@ -107,7 +107,7 @@ This test drives exactly 5.00 wheel rotations so you can measure how far the rob
 5. Measure the straight-line distance from the tape mark to the same point on the rear bumper, to the nearest 1/16 in.
 6. Divide your measurement by the `Actual Wheel Rotations` the Console printed (about 5.0000). The result is the wheel circumference in inches. For example, 34.25 in divided by 5.0000 is 6.85 in.
 7. Run Test 3 a second time and record both trials. The two measured distances should agree within 0.25 in. If they do not, run a third trial.
-8. Before Test 4, press the Stop button in SPIKE App (never the hub's Center button). Near the top of the script, change `EST_WHEEL_CIRC_IN = 6.89` to your averaged result. Then press Play again.
+8. Before Test 4, press the Stop button in SPIKE App (never the hub's Center button). Near the top of the script, change `EST_WHEEL_CIRC_IN` (this robot: 10.875) to your averaged result. Then press Play again.
 
 This step matters because Test 4 uses the wheel circumference to compute the robot's track width.
 
@@ -186,22 +186,22 @@ Fill in every value you can. Type straight into the table cells, then send the f
 
 | Measurement | Trial 1 | Trial 2 |
 | --- | --- | --- |
-| Measured distance (in) |  |  |
+| Measured distance (in) | 54.375 (5 rotations) |  |
 | Actual Wheel Rotations (from Console) |  |  |
 | Final Yaw Error (deg) |  |  |
 
-Calculated wheel circumference, averaged (in), from measured distance divided by rotations: \_\_\_\_\_\_\_\_\_\_\_\_ in
+Calculated wheel circumference, averaged (in), from measured distance divided by rotations: 10.875 in
 
 ### Test 4: Gyro, turning and track width
 
 | Measurement | Recorded value | Notes |
 | --- | --- | --- |
-| 3-second static drift (deg) |  | Goal: under 0.5 |
-| Reported Turn Angle (deg) |  | Expect about +1080 |
-| Robot turned counter-clockwise? Yes or No |  |  |
-| Avg Wheel Degrees |  |  |
-| Effective TRACK\_WIDTH\_IN (in) |  | Uses the updated circumference |
-| Return alignment after 3 turns: flush, short by \_\_\_ deg or over by \_\_\_ deg |  | Visual check against tape |
+| 3-second static drift (deg) | 0.0 (0.0 deg/sec) | Goal: under 0.5 |
+| Reported Turn Angle (deg) | +1080.5 | Expect about +1080 |
+| Robot turned counter-clockwise? Yes or No | Yes |  |
+| Avg Wheel Degrees | 1405.0 |  |
+| Effective TRACK\_WIDTH\_IN (in) | 4.503 (recomputed with 10.875; 4.489 as printed) | Uses the updated circumference. Corrected for the 10 deg overshoot: 4.46 |
+| Return alignment after 3 turns: flush, short by \_\_\_ deg or over by \_\_\_ deg | Over by 10 deg | Visual check against tape |
 
 ### Test 5 (optional): Line headings
 
@@ -272,7 +272,7 @@ RIGHT_FWD = 1
 
 # --- Starting wheel estimate. After Test 3, stop the program, replace this
 #     number with your measured WHEEL_CIRCUMFERENCE_IN, then press Play again. ---
-EST_WHEEL_CIRC_IN = 6.89
+EST_WHEEL_CIRC_IN = 10.875
 
 # --- Number of full turns in Test 4 (3 turns makes the visual check 3x more precise) ---
 TURNS = 3
