@@ -1270,6 +1270,9 @@ M08_B_UP_SPEED = 180
 M08_D_DOWN_DEG = -300        # D: hook down, only before the last leg
 M08_D_LIFT_DEG = 180        # D: lift the vine
 M08_D_LIFT_SPEED = 325
+RETURN_BACKOUT_IN = -2.0    # straight back from M08 (negative = reverse)
+RETURN_HEADING = 45.0        # 45 deg right of the final M08 heading
+RETURN_HOME_IN = -34.0        # reverse into the left home base
 
 
 async def m02_exploding_seeds(heading):
@@ -1316,10 +1319,23 @@ async def m08_tangled_vine(heading):
     return heading
 
 
+async def return_to_left_base(heading):
+    await gyro_drive(RETURN_BACKOUT_IN, heading, max_speed=APPROACH_SPEED)
+    print("[M] backed out of M08: yaw={:.1f}".format(get_yaw()))
+
+    heading = RETURN_HEADING
+    await turn_to(heading)
+    print("[M] turn {:.0f}: yaw={:.1f}".format(heading, get_yaw()))
+    await gyro_drive(RETURN_HOME_IN, heading, max_speed=SPRINT_SPEED)
+    print("[M] home: yaw={:.1f}".format(get_yaw()))
+    return heading
+
+
 async def run_m02_m08():
     heading = await init_run("M02_M08", start_heading=0.0)
     heading = await m02_exploding_seeds(heading)
-    await m08_tangled_vine(heading)
+    heading = await m08_tangled_vine(heading)
+    await return_to_left_base(heading)
     await finish_run(is_final_run=False, release_drive=True)
 
 
