@@ -1326,7 +1326,7 @@ async def return_to_left_base(heading):
     heading = RETURN_HEADING
     await turn_to(heading)
     print("[M] turn {:.0f}: yaw={:.1f}".format(heading, get_yaw()))
-    await gyro_drive(RETURN_HOME_IN, heading, max_speed=SPRINT_SPEED)
+    await gyro_drive(RETURN_HOME_IN, heading, max_speed=CRUISE_SPEED)
     print("[M] home: yaw={:.1f}".format(get_yaw()))
     return heading
 
