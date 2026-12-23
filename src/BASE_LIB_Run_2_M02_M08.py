@@ -3,23 +3,23 @@
 # Version: 2026-11-29_v1.3
 #
 # Built strictly from docs/standards/spike-prime-3-6-1-coding-standard.md:
-#   - Untethered SPIKE App 3.6.1 (zero `app` imports)
-#   - Persistent single program with Left/Right Run Selector (Center = E-Stop)
-#   - Sole CW-positive global heading frame (0°=North, +90°=East, -90°=West)
-#   - Single unified yaw_origin_deg mechanism (init_run applies MAT_OFFSET_DEG;
-#     line_square overwrites with segment heading — zero redundant helpers)
-#   - Millisecond-scaled (time.ticks_diff) PD control with true deg/s Kd gains
-#     (starting defaults: DRIVE_KD=0.003, TURN_KD=0.025)
-#   - Decoupled HysteresisDebouncer (zero mid-gray false triggers)
-#   - Velocity-proportional dynamic stall detection (35% over 25ms window)
-#   - Firmware-terminated parallel AttachmentTask with deceleration-zone stall
-#     guard (zero false stalls during final firmware braking; timeout active)
-#   - Scoped speed floor exemptions (GENTLE_SPEED/M06, squaring, stall crawls)
-#   - Explicit motor_pair <-> individual motor.run ownership handoff
-#   - Per-port attachment HOLD/COAST in finish_run() (attachments default HOLD)
-#   - Single proven pre-match two-tap Rule 10 calibration (no sweep code path)
-#   - Three-layer Interchangeable Dock dispatcher (approach + DOCK_MAP + scorer)
-#   - Built-in bench_check_cw_sign() helper to verify CW sign before first run
+#- Untethered SPIKE App 3.6.1 (zero `app` imports)
+#- Persistent single program with Left/Right Run Selector (Center = E-Stop)
+#- Sole CW-positive global heading frame (0°=North, +90°=East, -90°=West)
+#- Single unified yaw_origin_deg mechanism (init_run applies MAT_OFFSET_DEG;
+#    line_square overwrites with segment heading — zero redundant helpers)
+#- Millisecond-scaled (time.ticks_diff) PD control with true deg/s Kd gains
+#    (starting defaults: DRIVE_KD=0.003, TURN_KD=0.025)
+#- Decoupled HysteresisDebouncer (zero mid-gray false triggers)
+#- Velocity-proportional dynamic stall detection (35% over 25ms window)
+#- Firmware-terminated parallel AttachmentTask with deceleration-zone stall
+#    guard (zero false stalls during final firmware braking; timeout active)
+#- Scoped speed floor exemptions (GENTLE_SPEED/M06, squaring, stall crawls)
+#- Explicit motor_pair <-> individual motor.run ownership handoff
+#- Per-port attachment HOLD/COAST in finish_run() (attachments default HOLD)
+#- Single proven pre-match two-tap Rule 10 calibration (no sweep code path)
+#- Three-layer Interchangeable Dock dispatcher (approach + DOCK_MAP + scorer)
+#- Built-in bench_check_cw_sign() helper to verify CW sign before first run
 # ==============================================================================
 
 from hub import port, motion_sensor, light_matrix, light, button, sound
@@ -54,68 +54,68 @@ RIGHT_FWD = 1
 # Set CONSTANTS_VERIFIED = True only after every value marked "measure" below has
 # been measured on the robot and mat (docs/testing/home-mat-baseline-test-guide.md).
 CONSTANTS_VERIFIED = False
-WHEEL_CIRCUMFERENCE_IN = 10.875  # Measured: 54.375 in / 5 rotations (Baseline Test 3)
-TRACK_WIDTH_IN = 4.46          # Measured: 1405 wheel deg over 1090 true deg (Baseline Test 4)
+WHEEL_CIRCUMFERENCE_IN = 10.875# Measured: 54.375 in / 5 rotations (Baseline Test 3)
+TRACK_WIDTH_IN = 4.46        # Measured: 1405 wheel deg over 1090 true deg (Baseline Test 4)
 # MAT_OFFSET_DEG: robot's measured CW skew from true mat North when seated in jig
 # (+2.5 means robot starts aimed 2.5° CW/right of North).
-MAT_OFFSET_DEG = 0.0           # measure in the launch jig
+MAT_OFFSET_DEG = 0.0        # measure in the launch jig
 GYRO_SCALE = 1.0093            # Measured: 1090 / 1080 (Baseline Test 4, robot 10 deg over)
 
 # --- Known BIOGLOW™ Navigation Line Headings (CW-Positive Global Frame) ---
 # Definition: robot's global CW heading when both color sensors are squared
 # perpendicular to that segment, facing the direction of Pass-1 travel.
 # (Neither L-line on BIOGLOW has a vertical ±90° leg; measure angled legs on mat.)
-HORIZ_LINE_NORTH_DEG = 0.0          # Top-Left / Top-Right L horizontal leg (Northbound)
+HORIZ_LINE_NORTH_DEG = 0.0        # Top-Left / Top-Right L horizontal leg (Northbound)
 HORIZ_LINE_SOUTH_DEG = 180.0        # Top-Left / Top-Right L horizontal leg (Southbound)
-TOP_LEFT_DIAG_HEADING_DEG = -60.0   # Top-Left L angled SW leg (verify on home mat)
-TOP_RIGHT_DIAG_HEADING_DEG = 45.0   # Top-Right L angled NW leg (verify on home mat)
+TOP_LEFT_DIAG_HEADING_DEG = -60.0# Top-Left L angled SW leg (verify on home mat)
+TOP_RIGHT_DIAG_HEADING_DEG = 45.0# Top-Right L angled NW leg (verify on home mat)
 BOTTOM_DIAG_LINE_HEADING_DEG = 60.0 # Bottom-Center Diagonal (verify on home mat)
 
 # --- Velocity Profiles (deg/s — 20-30% headroom under medium-motor load) ---
-SPRINT_SPEED = 560             # Open-mat travel (<=650 deg/s headroom rule)
-CRUISE_SPEED = 400             # Mid-field navigation near models
-APPROACH_SPEED = 240           # Controlled mission approach
-GENTLE_SPEED = 130             # Exempt slow profile: M06 (<=150), M04, soft-stall
-MIN_DRIVE_SPEED = 140          # Trapezoidal travel floor (exempt when max_speed < 140)
-BREAKAWAY_DRIVE_SPEED = 35     # Static friction floor (update from Baseline Test 1)
+SPRINT_SPEED = 560            # Open-mat travel (<=650 deg/s headroom rule)
+CRUISE_SPEED = 400            # Mid-field navigation near models
+APPROACH_SPEED = 240        # Controlled mission approach
+GENTLE_SPEED = 130            # Exempt slow profile: M06 (<=150), M04, soft-stall
+MIN_DRIVE_SPEED = 140        # Trapezoidal travel floor (exempt when max_speed < 140)
+BREAKAWAY_DRIVE_SPEED = 35    # Static friction floor (update from Baseline Test 1)
 
-MAX_TURN_SPEED = 220           # Controlled pivot turn cap
+MAX_TURN_SPEED = 220        # Controlled pivot turn cap
 MIN_TURN_SPEED = 45            # Minimum turn output floor (update from Test 1)
 
-LINE_CATCH_SPEED = 180         # drive_until_line default (exempt)
-SQUARE_SPEED = 130             # Pass 1 dual-sensor line catch (exempt)
-FINE_SQUARE_SPEED = 45         # Pass 2 reverse edge align (<0.5°, exempt)
-FINE_SQUARE_MAX_IN = 2.0       # Pass 2 reverse travel cap
-FINE_SQUARE_TIMEOUT_MS = 2200  # Pass 2 time cap
+LINE_CATCH_SPEED = 180        # drive_until_line default (exempt)
+SQUARE_SPEED = 130            # Pass 1 dual-sensor line catch (exempt)
+FINE_SQUARE_SPEED = 45        # Pass 2 reverse edge align (<0.5°, exempt)
+FINE_SQUARE_MAX_IN = 2.0    # Pass 2 reverse travel cap
+FINE_SQUARE_TIMEOUT_MS = 2200# Pass 2 time cap
 
-ATTACHMENT_SPEED = 650         # Standard motorized attachment speed
+ATTACHMENT_SPEED = 650        # Standard motorized attachment speed
 
 # --- Time-Scaled PD Control Gains (Derivative in deg/s via real dt_ms) ---
 # Starting values scaled for seconds (tune upward on physical hardware).
-DRIVE_KP = 1.6                 # Straight tracking proportional gain
-DRIVE_KD = 0.003               # Straight tracking derivative (start 0.001-0.005 s)
-MAX_STEER = 45                 # Hard clamp prevents violent whips into M10
+DRIVE_KP = 1.6                # Straight tracking proportional gain
+DRIVE_KD = 0.003            # Straight tracking derivative (start 0.001-0.005 s)
+MAX_STEER = 45                # Hard clamp prevents violent whips into M10
 
-TURN_KP = 4.0                  # Pivot turn proportional gain
+TURN_KP = 4.0                # Pivot turn proportional gain
 TURN_KD = 0.025                # Pivot turn derivative (start 0.020-0.040 s)
 
 # --- Dynamic Stall & Debounce Timing Defaults (Milliseconds, Never Raw Ticks) ---
-STALL_RATIO = 0.35             # Flag stall below 35% of expected encoder progress
-STALL_WINDOW_MS = 25           # Measurement window (avoids 1° encoder quantization)
-DEFAULT_DEBOUNCE_MS = 15       # Continuous ms required for sensor transitions
-DEFAULT_SETTLE_MS = 15         # Continuous ms inside tolerance to exit turn_to()
+STALL_RATIO = 0.35            # Flag stall below 35% of expected encoder progress
+STALL_WINDOW_MS = 25        # Measurement window (avoids 1° encoder quantization)
+DEFAULT_DEBOUNCE_MS = 15    # Continuous ms required for sensor transitions
+DEFAULT_SETTLE_MS = 15        # Continuous ms inside tolerance to exit turn_to()
 DECEL_ZONE_MIN_DEG = 15        # Attachment decel zone: at least this many degrees...
-DECEL_ZONE_FRACTION = 0.10     # ...or this fraction of the stroke
+DECEL_ZONE_FRACTION = 0.10    # ...or this fraction of the stroke
 TURN_WHEEL_CAP_MARGIN = 2.5    # turn_to wheel-degree cap = this x expected pivot
-DRIVE_TIMEOUT_SPEED_FRACTION = 0.45  # gyro_drive timeout assumes this share of max_speed
-DRIVE_TIMEOUT_MARGIN_MS = 1500       # gyro_drive timeout slack
+DRIVE_TIMEOUT_SPEED_FRACTION = 0.45# gyro_drive timeout assumes this share of max_speed
+DRIVE_TIMEOUT_MARGIN_MS = 1500    # gyro_drive timeout slack
 
 # --- Per-Sensor Color Defaults & Contrast Sanity Check (Independent E & F) ---
 DEFAULT_LEFT_WHITE = 90
 DEFAULT_LEFT_BLACK = 12
 DEFAULT_RIGHT_WHITE = 90
 DEFAULT_RIGHT_BLACK = 12
-MIN_CONTRAST_GAP = 30          # Minimum valid (white - black) separation
+MIN_CONTRAST_GAP = 30        # Minimum valid (white - black) separation
 
 # Startup selector index (0 = Pre-Match Cal; set to 1 if preferring Run 1 on reboot)
 INITIAL_RUN_INDEX = 0
@@ -130,10 +130,10 @@ def build_sensor_cal(white_ref, black_ref):
     return {
         "white": white_ref,
         "black": black_ref,
-        "black_enter": int(black_ref + gap * 0.25),   # T_black (25%)
+        "black_enter": int(black_ref + gap * 0.25),# T_black (25%)
         "black_exit": mid,                            # T_mid (50% -> hysteresis)
-        "edge_mid": mid,                              # T_mid (Pass 2 fine edge)
-        "white_thresh": int(black_ref + gap * 0.75),  # T_white (75%)
+        "edge_mid": mid,                            # T_mid (Pass 2 fine edge)
+        "white_thresh": int(black_ref + gap * 0.75),# T_white (75%)
     }
 
 
@@ -166,7 +166,7 @@ RUN_STATE = {
     "name": "",
     "fail_count": 0,
     "fails": [],
-    "yaw_origin_deg": 0.0,     # Sole heading offset mechanism (MAT_OFFSET or line heading)
+    "yaw_origin_deg": 0.0,    # Sole heading offset mechanism (MAT_OFFSET or line heading)
 }
 
 
@@ -227,7 +227,7 @@ async def show_run_result():
     """
     Displays control-loop execution health on the 5x5 Light Matrix.
     NOTE: Checkmark/0 confirms zero watchdogs, jams, or timeouts triggered;
-          physical mission scoring still requires visual confirmation.
+        physical mission scoring still requires visual confirmation.
     """
     fails = RUN_STATE["fail_count"]
     if fails == 0:
@@ -295,9 +295,9 @@ async def safe_reset_yaw(heading_deg=0.0, settle_ms=60):
 async def bench_check_cw_sign(pulse_ms=500, speed=120):
     """
     Mandatory 30-second hardware sign bench check before trusting CW-positive PD:
-      1. Zeroes gyro at rest.
-      2. Pulses motor_pair.move(PAIR_1, +100, velocity=120) for 500ms.
-      3. Confirms raw_cw_yaw() > +5.0° (confirm visually that robot turned CW!).
+    1. Zeroes gyro at rest.
+    2. Pulses motor_pair.move(PAIR_1, +100, velocity=120) for 500ms.
+    3. Confirms raw_cw_yaw() > +5.0° (confirm visually that robot turned CW!).
     """
     reset_run_stats("BENCH_CW_SIGN")
     await safe_reset_yaw(heading_deg=0.0)
@@ -375,9 +375,9 @@ class TimeDebouncer:
 class HysteresisDebouncer:
     """
     Decoupled Schmitt-trigger hysteresis + millisecond debouncer.
-      - When state is False: ONLY samples <= black_enter advance the entry timer.
+    - When state is False: ONLY samples <= black_enter advance the entry timer.
         Any mid-gray reading (> black_enter) immediately resets entry debounce.
-      - When state is True:  ONLY samples >= black_exit advance the exit timer.
+    - When state is True:ONLY samples >= black_exit advance the exit timer.
         Mid-gray readings (< black_exit) never cause flicker off black.
     """
 
@@ -389,7 +389,7 @@ class HysteresisDebouncer:
         self._exit_db = TimeDebouncer(debounce_ms=debounce_ms, min_samples=min_samples)
 
     def update(self, ref, now_ms):
-        if ref < 0:  # invalid reading breaks any debounce in progress
+        if ref < 0:# invalid reading breaks any debounce in progress
             self._enter_db.reset()
             self._exit_db.reset()
             return self.state
@@ -430,15 +430,15 @@ class AttachmentTask:
     a velocity-proportional jam and timeout watchdog during parallel drives.
 
     Deceleration-Zone Guard:
-      When expect_stall=False, stall checks pause inside the final decel_zone_deg
-      (default max(15°, 10% of target)) so firmware's intentional braking ramp
-      never triggers a false ATT_STALL; timeout_ms stays active the entire time.
+    When expect_stall=False, stall checks pause inside the final decel_zone_deg
+    (default max(15°, 10% of target)) so firmware's intentional braking ramp
+    never triggers a false ATT_STALL; timeout_ms stays active the entire time.
     """
 
     def __init__(self, m_port, degrees, speed=ATTACHMENT_SPEED, timeout_ms=1500,
-                 stall_ms=90, grace_ms=120, stall_ratio=STALL_RATIO,
-                 decel_zone_deg=None, pos_tolerance_deg=3,
-                 stop_action=motor.HOLD, expect_stall=False):
+                stall_ms=90, grace_ms=120, stall_ratio=STALL_RATIO,
+                decel_zone_deg=None, pos_tolerance_deg=3,
+                stop_action=motor.HOLD, expect_stall=False):
         self.port = m_port
         self.signed_degrees = int(degrees)
         self.target = abs(int(degrees))
@@ -555,7 +555,7 @@ class AttachmentTask:
 
 
 async def safe_attachment(m_port, degrees, speed=ATTACHMENT_SPEED, timeout_ms=1500,
-                          stall_ms=90, stop_action=motor.HOLD, expect_stall=False):
+                        stall_ms=90, stop_action=motor.HOLD, expect_stall=False):
     """Blocking wrapper around AttachmentTask — zero poll overshoot, never hangs."""
     task = AttachmentTask(
         m_port, degrees, speed=speed, timeout_ms=timeout_ms,
@@ -570,10 +570,10 @@ async def safe_attachment(m_port, degrees, speed=ATTACHMENT_SPEED, timeout_ms=15
 async def init_run(run_name, start_heading=0.0, apply_mat_offset=True):
     """
     Standardized run startup:
-      1. Resets failure counters & sets LED to Yellow (running).
-      2. Zeroes hardware yaw at rest and sets unified yaw_origin_deg to
-         start_heading + MAT_OFFSET_DEG (if enabled).
-      3. Returns nominal start_heading so first motion corrects any jig skew.
+    1. Resets failure counters & sets LED to Yellow (running).
+    2. Zeroes hardware yaw at rest and sets unified yaw_origin_deg to
+        start_heading + MAT_OFFSET_DEG (if enabled).
+    3. Returns nominal start_heading so first motion corrects any jig skew.
     """
     reset_run_stats(run_name)
     light.color(light.POWER, color.YELLOW)
@@ -583,13 +583,13 @@ async def init_run(run_name, start_heading=0.0, apply_mat_offset=True):
 
 
 async def finish_run(is_final_run=False, release_drive=True,
-                     att_b_stop=motor.HOLD, att_d_stop=motor.HOLD):
+                    att_b_stop=motor.HOLD, att_d_stop=motor.HOLD):
     """
     Standardized run shutdown:
-      - Drive wheels: COAST in Home (release_drive=True) for fast grabs; HOLD on final run.
-      - Attachments: default HOLD so raised/loaded arms never drop; pass COAST per port
+    - Drive wheels: COAST in Home (release_drive=True) for fast grabs; HOLD on final run.
+    - Attachments: default HOLD so raised/loaded arms never drop; pass COAST per port
         only when an unloaded mechanism should relax in Home.
-      - Displays control-loop health code on the Light Matrix.
+    - Displays control-loop health code on the Light Matrix.
     """
     drive_stop = motor.HOLD if is_final_run else (motor.COAST if release_drive else motor.HOLD)
     motor_pair.stop(motor_pair.PAIR_1, stop=drive_stop)
@@ -604,8 +604,8 @@ async def finish_run(is_final_run=False, release_drive=True,
 
 
 async def gyro_drive(distance_in, target_heading, max_speed=SPRINT_SPEED,
-                     stop_action=motor.HOLD, ramp_up_deg=90.0, ramp_down_deg=130.0,
-                     timeout_ms=None, bg_task=None):
+                    stop_action=motor.HOLD, ramp_up_deg=90.0, ramp_down_deg=130.0,
+                    timeout_ms=None, bg_task=None):
     """
     CW-positive PD-stabilized straight drive (forward or reverse) using averaged
     encoders, real dt_ms derivative, asymmetric trapezoidal ramping, clamped
@@ -675,13 +675,13 @@ async def gyro_drive(distance_in, target_heading, max_speed=SPRINT_SPEED,
 
 
 async def turn_to(target_heading, max_speed=MAX_TURN_SPEED, min_speed=MIN_TURN_SPEED,
-                  tolerance=1.0, settle_ms=DEFAULT_SETTLE_MS, min_settle_samples=2,
-                  max_wheel_deg=None, timeout_ms=3000):
+                tolerance=1.0, settle_ms=DEFAULT_SETTLE_MS, min_settle_samples=2,
+                max_wheel_deg=None, timeout_ms=3000):
     """
     CW-positive absolute-heading PD pivot turn:
-      - turn_to(+90.0) turns Right (East); turn_to(-90.0) turns Left (West)
-      - Real dt_ms derivative damping & millisecond + sample-count settling
-      - Dual watchdogs: geometry-scaled rotational max_wheel_deg + timeout_ms
+    - turn_to(+90.0) turns Right (East); turn_to(-90.0) turns Left (West)
+    - Real dt_ms derivative damping & millisecond + sample-count settling
+    - Dual watchdogs: geometry-scaled rotational max_wheel_deg + timeout_ms
     """
     motor.reset_relative_position(LEFT_MOTOR, 0)
     motor.reset_relative_position(RIGHT_MOTOR, 0)
@@ -708,7 +708,7 @@ async def turn_to(target_heading, max_speed=MAX_TURN_SPEED, min_speed=MIN_TURN_S
         else:
             settle_db.reset()
             wheel_deg = (abs(motor.relative_position(LEFT_MOTOR)) +
-                         abs(motor.relative_position(RIGHT_MOTOR))) / 2.0
+                        abs(motor.relative_position(RIGHT_MOTOR))) / 2.0
             if wheel_deg >= max_wheel_deg or time.ticks_diff(now, t0) >= timeout_ms:
                 ok = False
                 record_fail("TURN_TO")
@@ -737,9 +737,9 @@ async def turn_to(target_heading, max_speed=MAX_TURN_SPEED, min_speed=MIN_TURN_S
 
 
 async def drive_until_line(target_heading, sensor_port=LEFT_COLOR, speed=LINE_CATCH_SPEED,
-                           max_inches=12.0, direction=1, require_white=True,
-                           debounce_ms=DEFAULT_DEBOUNCE_MS, min_samples=2,
-                           timeout_ms=4000, stop_action=motor.HOLD):
+                        max_inches=12.0, direction=1, require_white=True,
+                        debounce_ms=DEFAULT_DEBOUNCE_MS, min_samples=2,
+                        timeout_ms=4000, stop_action=motor.HOLD):
     """
     White -> Black gated line catch with decoupled HysteresisDebouncer,
     millisecond + sample-count debouncing, and dual distance + time watchdogs.
@@ -797,16 +797,16 @@ async def drive_until_line(target_heading, sensor_port=LEFT_COLOR, speed=LINE_CA
 
 
 async def line_square(coarse_speed=SQUARE_SPEED, fine_speed=FINE_SQUARE_SPEED,
-                      max_inches=12.0, direction=1, require_white=True,
-                      debounce_ms=DEFAULT_DEBOUNCE_MS, min_samples=2,
-                      two_pass=True, reset_gyro=True,
-                      line_heading_deg=HORIZ_LINE_NORTH_DEG, timeout_ms=4500):
+                    max_inches=12.0, direction=1, require_white=True,
+                    debounce_ms=DEFAULT_DEBOUNCE_MS, min_samples=2,
+                    two_pass=True, reset_gyro=True,
+                    line_heading_deg=HORIZ_LINE_NORTH_DEG, timeout_ms=4500):
     """
     Two-pass dual-sensor line squaring (Ports E & F):
-      - Explicit motor_pair <-> individual motor.run ownership handoff
-      - Exempt from MIN_DRIVE_SPEED (floored at BREAKAWAY_DRIVE_SPEED)
-      - Decoupled HysteresisDebouncer (no mid-gray false triggers)
-      - Overwrites yaw_origin_deg with line_heading_deg on clean completion
+    - Explicit motor_pair <-> individual motor.run ownership handoff
+    - Exempt from MIN_DRIVE_SPEED (floored at BREAKAWAY_DRIVE_SPEED)
+    - Decoupled HysteresisDebouncer (no mid-gray false triggers)
+    - Overwrites yaw_origin_deg with line_heading_deg on clean completion
         (automatically replacing launch MAT_OFFSET_DEG with exact mat frame)
     """
     l_cal = CAL["left"]
@@ -913,10 +913,10 @@ async def drive_until_stall(target_heading, speed=GENTLE_SPEED, max_inches=8.0,
                             stop_action=motor.HOLD):
     """
     Rule-18-safe velocity-proportional soft-stall contact detector:
-      - Exempt from MIN_DRIVE_SPEED (supports 110-200 deg/s crawls cleanly)
-      - Evaluates progress over STALL_WINDOW_MS (25ms) against 35% expected progress
-      - Dual watchdogs: max_inches + timeout_ms
-      - Uses averaged wheel progress, so it detects a flat contact where both
+    - Exempt from MIN_DRIVE_SPEED (supports 110-200 deg/s crawls cleanly)
+    - Evaluates progress over STALL_WINDOW_MS (25ms) against 35% expected progress
+    - Dual watchdogs: max_inches + timeout_ms
+    - Uses averaged wheel progress, so it detects a flat contact where both
         wheels stop; use wall_square() (per-wheel) to square against a wall.
     """
     max_deg = inches_to_deg(max_inches)
@@ -974,8 +974,8 @@ async def drive_until_stall(target_heading, speed=GENTLE_SPEED, max_inches=8.0,
 
 
 async def wall_square(direction=-1, speed=GENTLE_SPEED, max_inches=6.0,
-                      stall_ms=100, grace_ms=150, stall_ratio=STALL_RATIO,
-                      timeout_ms=2500, reset_gyro=True, wall_heading_deg=0.0):
+                    stall_ms=100, grace_ms=150, stall_ratio=STALL_RATIO,
+                    timeout_ms=2500, reset_gyro=True, wall_heading_deg=0.0):
     """
     Squares robot gently against a physical barrier until BOTH wheels stall.
     BIOGLOW Field Note: Valid ONLY on South wall, North shared wall, or outer
@@ -1100,9 +1100,9 @@ async def _commit_calibration(l_cal, r_cal):
 async def run_0_calibrate():
     """
     Pre-Match Rule 10 Two-Tap Calibration (~10s during setup, zero wheel motion):
-      1. Matrix shows 'W' -> place Ports E & F on WHITE border -> press RIGHT.
-      2. Matrix shows 'B' -> place Ports E & F on BLACK core   -> press RIGHT.
-      3. Independent contrast check (>= 30): Checkmark on PASS, 'X' on FAIL.
+    1. Matrix shows 'W' -> place Ports E & F on WHITE border -> press RIGHT.
+    2. Matrix shows 'B' -> place Ports E & F on BLACK core-> press RIGHT.
+    3. Independent contrast check (>= 30): Checkmark on PASS, 'X' on FAIL.
     """
     reset_run_stats("RUN_0_CAL")
     light.color(light.POWER, color.YELLOW)
@@ -1172,7 +1172,7 @@ async def score_m15_architecture(heading, dock_location):
     """
     Complete Biocentric Architecture + clear away (No Equipment Constraint).
     Prioritizes the Environmental Bonus matching dock_location:
-      'mine' -> nesting_canopy, 'city' -> garden_skylight, 'farm' -> compost_hatch
+    'mine' -> nesting_canopy, 'city' -> garden_skylight, 'farm' -> compost_hatch
     """
     record_fail("NOT_IMPL")
     bonus_target = M15_BONUS_BY_DOCK.get(dock_location)
@@ -1215,9 +1215,9 @@ async def run_1():
 
     await gyro_drive(10.0, heading, max_speed=SPRINT_SPEED, stop_action=motor.COAST)
     if await line_square(reset_gyro=True, line_heading_deg=BOTTOM_DIAG_LINE_HEADING_DEG):
-        heading = BOTTOM_DIAG_LINE_HEADING_DEG  # Global frame preserved (0° = North)
+        heading = BOTTOM_DIAG_LINE_HEADING_DEG# Global frame preserved (0° = North)
 
-    heading = 90.0  # Face East (CW-positive)
+    heading = 90.0# Face East (CW-positive)
     await turn_to(heading)
     await gyro_drive(2.0, heading, max_speed=APPROACH_SPEED)
     await safe_attachment(ATTACHMENT_D, 360, speed=ATTACHMENT_SPEED)
@@ -1227,24 +1227,24 @@ async def run_1():
     await arm_reset.finish()
 
     await finish_run(is_final_run=False, release_drive=True,
-                     att_b_stop=motor.HOLD, att_d_stop=motor.HOLD)
+                    att_b_stop=motor.HOLD, att_d_stop=motor.HOLD)
 
 
 async def run_2():
     await init_run("RUN_2", start_heading=0.0)
-    record_fail("NOT_IMPL")  # replace with mission code
+    record_fail("NOT_IMPL")# replace with mission code
     await finish_run(is_final_run=False)
 
 
 async def run_3():
     await init_run("RUN_3", start_heading=0.0)
-    record_fail("NOT_IMPL")  # replace with mission code
+    record_fail("NOT_IMPL")# replace with mission code
     await finish_run(is_final_run=False)
 
 
 async def run_4():
     await init_run("RUN_4", start_heading=0.0)
-    record_fail("NOT_IMPL")  # replace with mission code
+    record_fail("NOT_IMPL")# replace with mission code
     await finish_run(is_final_run=True)
 
 
@@ -1258,17 +1258,17 @@ M02_APPROACH_IN = 10.5
 M02_PULL_IN = 2.0
 M02_BACKOFF_IN = -4.0
 M02_PAUSE_MS = 300
-M02_LIFT_DEG = 130            # B: down -> lifted
-M02_BACK_RAISE_DEG = 40       # B: extra raise while backing off
+M02_LIFT_DEG = 120            # B: down -> lifted
+M02_BACK_RAISE_DEG = 40    # B: extra raise while backing off
 M02_BACK_RAISE_SPEED = 60
 M08_HEADING = 45.0
 M08_LEG1_IN = 14.0
 M08_LEG2_IN = 7.0
 M08_LEG3_IN = 1.5
-M08_B_UP_DEG = 180            # B: the rest of the way up (130 + 40 + 180 = 350)
+M08_B_UP_DEG = 270            # B: the rest of the way up (130 + 40 + 180 = 350)
 M08_B_UP_SPEED = 180
-M08_D_DOWN_DEG = -300         # D: hook down, only before the last leg
-M08_D_LIFT_DEG = 180          # D: lift the vine
+M08_D_DOWN_DEG = -300        # D: hook down, only before the last leg
+M08_D_LIFT_DEG = 180        # D: lift the vine
 M08_D_LIFT_SPEED = 325
 
 
@@ -1295,6 +1295,7 @@ async def m08_tangled_vine(heading):
     await turn_to(heading)
     print("[M] turn {:.0f}: yaw={:.1f}".format(heading, get_yaw()))
     b_up = AttachmentTask(ATTACHMENT_B, M08_B_UP_DEG, speed=M08_B_UP_SPEED)
+    await safe_attachment(ATTACHMENT_D, M08_D_DOWN_DEG)
     await gyro_drive(M08_LEG1_IN, heading, max_speed=APPROACH_SPEED, bg_task=b_up)
     await b_up.finish()
     print("[M] leg 1 done: yaw={:.1f}".format(get_yaw()))
@@ -1308,7 +1309,6 @@ async def m08_tangled_vine(heading):
     heading = 0.0
     await turn_to(heading)
     print("[M] turn {:.0f}: yaw={:.1f}".format(heading, get_yaw()))
-    await safe_attachment(ATTACHMENT_D, M08_D_DOWN_DEG)
     await runloop.sleep_ms(150)
     await gyro_drive(M08_LEG3_IN, heading, max_speed=APPROACH_SPEED)
     print("[M] leg 3 done: yaw={:.1f}".format(get_yaw()))
@@ -1361,7 +1361,7 @@ async def main():
             light_matrix.write("-")
             try:
                 await fn()
-            except Exception as e:  # keep the program (and calibration) alive
+            except Exception as e:# keep the program (and calibration) alive
                 motor_pair.stop(motor_pair.PAIR_1, stop=motor.COAST)
                 motor.stop(ATTACHMENT_B, stop=motor.HOLD)
                 motor.stop(ATTACHMENT_D, stop=motor.HOLD)
